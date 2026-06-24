@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "@tanstack/react-router";
+// Using simple anchor links for dev preview; replace with router Link later.
 
 export const Footer: React.FC = () => {
   return (
@@ -24,19 +24,19 @@ export const Footer: React.FC = () => {
             </p>
             <ul className="mt-5 space-y-3 text-xs tracking-wider uppercase font-light text-[var(--brand-mute)]">
               <li>
-                <Link to="/" className="hover:text-[var(--brand-ink)] transition-colors duration-300">
+                <a href="/" className="hover:text-[var(--brand-ink)] transition-colors duration-300">
                   Home
-                </Link>
+                </a>
               </li>
               <li>
-                <Link to="/products" className="hover:text-[var(--brand-ink)] transition-colors duration-300">
+                <a href="/products" className="hover:text-[var(--brand-ink)] transition-colors duration-300">
                   Collection
-                </Link>
+                </a>
               </li>
               <li>
-                <Link to="/cart" className="hover:text-[var(--brand-ink)] transition-colors duration-300">
+                <a href="/cart" className="hover:text-[var(--brand-ink)] transition-colors duration-300">
                   Cart
-                </Link>
+                </a>
               </li>
             </ul>
           </div>
