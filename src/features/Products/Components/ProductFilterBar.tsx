@@ -1,6 +1,6 @@
 import { SlidersHorizontal, Search } from 'lucide-react';
-import { ATELIER_CATEGORIES } from '../../../config/constants';
-import type { AtelierCategory } from '../../../config/constants';
+import { ATELIER_CATEGORIES } from '../../../config/constants.ts';
+import type { AtelierCategory } from '../../../config/constants.ts';
 
 interface ProductFilterBarProps {
   activeCategory: AtelierCategory;

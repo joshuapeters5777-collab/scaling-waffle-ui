@@ -1,4 +1,4 @@
-import type { AtelierCategory } from '../../config/constants';
+import type { AtelierCategory } from '../../config/constants.ts';
 
 export interface Product {
   id: string;

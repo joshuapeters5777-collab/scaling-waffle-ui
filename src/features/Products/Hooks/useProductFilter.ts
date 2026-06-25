@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import type { Product } from '../types';
-import type { AtelierCategory } from '../../../config/constants';
+import type { AtelierCategory } from '../../../config/constants.ts';
 
 export function useProductFilter(initialProducts: Product[]) {
   const [selectedCategory, setSelectedCategory] = useState<AtelierCategory>('all');
