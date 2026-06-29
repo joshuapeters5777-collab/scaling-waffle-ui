@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createRoute } from '@tanstack/react-router';
+import { ArrowLeft } from 'lucide-react';
 import { Route as RootRoute } from './__root';
 import type { CartItem } from '../features/Cart/types';
 import { useCartMath } from '../features/Cart/Hooks/useCartMath';
 import CartItemRow from '../features/Cart/Components/CartItemRow';
 import OrderSummaryCard from '../features/Cart/Components/OrderSummaryCard';
-import { ArrowLeft } from 'lucide-react';
 
 export const Route = createRoute({
   getParentRoute: () => RootRoute,
@@ -14,43 +14,60 @@ export const Route = createRoute({
 });
 
 function CartRoute() {
-  // Pre-staging mock transaction rows into the context array pipeline to test execution math
-  const [activeCart, setActiveCart] = useState<CartItem[]>([
-    {
-      product: {
-        id: 'w1',
-        name: 'The Classic Bifold Wallet',
-        category: 'wallets',
-        price: 320,
-        description: 'Hand-stitched full-grain French calfskin.',
-        image: 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=600&q=80',
-        sku: 'SW-WL-01',
-        inStock: true
-      },
-      quantity: 1,
-      selectedMonogram: 'L.K.H'
-    },
-    {
-      product: {
-        id: 'b1',
-        name: 'Atelier Dress Belt',
-        category: 'belts',
-        price: 280,
-        description: 'Vegetable-tanned premium bridle leather.',
-        image: 'https://images.unsplash.com/photo-1624222247344-550fb8ef9481?auto=format&fit=crop&w=600&q=80',
-        sku: 'SW-BT-09',
-        inStock: true
-      },
-      quantity: 1
+  const [activeCart, setActiveCart] = useState<CartItem[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem('waffle_scale_cart');
+      if (!savedCart) return;
+
+      const parsed = JSON.parse(savedCart) as unknown[];
+      const normalizedCart = parsed
+        .map((item) => {
+          const raw = item as Record<string, any>;
+          const productSource = raw.product ?? raw;
+
+          return {
+            product: {
+              id: String(productSource.id ?? ''),
+              name: String(productSource.name ?? 'Unknown product'),
+              category: String(productSource.category ?? 'wallets') as any,
+              price: Number(productSource.price ?? 0),
+              quantity: Number(productSource.quantity ?? 1),
+              description: String(productSource.description ?? ''),
+              image: String(productSource.image ?? productSource.image_url ?? ''),
+              sku: String(productSource.sku ?? ''),
+              inStock: Boolean(
+                productSource.inStock ?? productSource.in_stock ?? true
+              ),
+            },
+            quantity: Number(raw.quantity ?? productSource.quantity ?? 1),
+            selectedMonogram:
+              String(raw.selectedMonogram ?? raw.selected_monogram ?? productSource.selectedMonogram ?? '') || undefined,
+          } as CartItem;
+        })
+        .filter((item) => item.product.id);
+
+      setActiveCart(normalizedCart);
+    } catch (error) {
+      console.error('Failed to read cart from localStorage:', error);
     }
-  ]);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('waffle_scale_cart', JSON.stringify(activeCart));
+  }, [activeCart]);
 
   // Compute calculated metrics reactively whenever any row changes quantity variables
   const computedSummary = useCartMath(activeCart);
 
   const handleUpdateItemQuantity = (productId: string, newQty: number) => {
     setActiveCart((prev) =>
-      prev.map((item) => (item.product.id === productId ? { ...item, quantity: newQty } : item))
+      prev
+        .map((item) =>
+          item.product.id === productId ? { ...item, quantity: Math.max(1, newQty) } : item
+        )
+        .filter((item) => item.quantity > 0)
     );
   };
 

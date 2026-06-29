@@ -5,6 +5,7 @@ export interface Product {
   name: string;
   category: Exclude<AtelierCategory, 'all'>;
   price: number;
+  quantity: number;
   description: string;
   image: string;
   sku: string;

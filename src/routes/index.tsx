@@ -5,11 +5,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { 
   ArrowRight, Cpu, ShoppingBag, Layers, 
-  Loader2, X, Plus, Minus, Trash2, 
-  Eye, Info, Radio, Zap, Flame, Grid
+  Loader2, X, 
+  Eye, Info, Radio, Zap
 } from "lucide-react";
 import { createRoute, Link } from "@tanstack/react-router";
 import { Route as RootRoute } from "./__root";
+import { fetchProductsFromApi } from "../lib/api";
+import { useCartState } from '../features/Cart/Hooks/useCartState';
+import CartDrawer from '../features/Cart/Components/CartDrawer';
 
 export const Route = createRoute({
   getParentRoute: () => RootRoute,
@@ -17,163 +20,55 @@ export const Route = createRoute({
   component: Home,
 });
 
-interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  image_url: string;
-  quantity: number;
-}
-
 export function Home() {
   const [products, setProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   
   // Shopping Cart & Details Overlay Engine States
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const {
+    cart,
+    addToCart,
+    updateQuantity,
+    removeFromCart,
+    totalCartPrice,
+    totalCartItemsCount,
+  } = useCartState();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<any | null>(null); 
 
 useEffect(() => {
-  const leatherInventory = [
-    {
-      id: 'w1',
-      name: 'The Classic Bifold Wallet',
-      category: 'wallets',
-      price: 320,
-      image_url: 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=600&q=80',
-      description: 'Hand-stitched full-grain French calfskin featuring four refined quick-access credit card slots and an elegant raw edges outline finish.',
-      sku: 'SW-WL-01',
-      inStock: true
-    },
-    {
-      id: 'b1',
-      name: 'Atelier Dress Belt',
-      category: 'belts',
-      price: 280,
-      image_url: 'https://images.unsplash.com/photo-1624222247344-550fb8ef9481?auto=format&fit=crop&w=600&q=80',
-      description: 'Vegetable-tanned premium bridle leather strap featuring a heavy, solid brushed-brass hardware buckle framework.',
-      sku: 'SW-BT-09',
-      inStock: true
-    },
-    {
-      id: 'g1',
-      name: 'The Weekender Duffle Bag',
-      category: 'bags',
-      price: 1150,
-      image_url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80',
-      description: 'Expansive premium travel silhouette meticulously crafted from robust, durable pebbled luxury hide leather.',
-      sku: 'SW-BG-04',
-      inStock: true
-    },
-    {
-      id: 'w2',
-      name: 'Minimalist Card Carrier',
-      category: 'wallets',
-      price: 190,
-      image_url: 'https://images.unsplash.com/photo-1588444837495-c6cfeb53f32d?auto=format&fit=crop&w=600&q=80',
-      description: 'Ultra-slim structural format designed specifically for streamlined pocket deployment. Accommodates up to six essentials.',
-      sku: 'SW-WL-05',
-      inStock: false // Triggers our "Awaiting Restock" modal overlay configuration
-    },
-    {
-      id: 'g2',
-      name: 'Atelier Daily Messenger Bag',
-      category: 'bags',
-      price: 740,
-      image_url: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80',
-      description: 'Sleek commuter sizing built with an integrated padded laptop chamber and premium reinforced magnetic clasp points.',
-      sku: 'SW-BG-12',
-      inStock: true
-    },
-    {
-      id: 'a1',
-      name: 'Calfskin Passport Case',
-      category: 'accessories',
-      price: 145,
-      image_url: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80',
-      description: 'Elegant dual-flap travel wallet engineered to protect vital documents with a soft micro-suede internal protective layer.',
-      sku: 'SW-AC-02',
-      inStock: true
-    },
-    {
-      id: 'a2',
-      name: 'Structured Key Organizer',
-      category: 'accessories',
-      price: 95,
-      image_url: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=600&q=80',
-      description: 'Premium silent structural design holding up to seven keys on a solid surgical stainless steel locking post system.',
-      sku: 'SW-AC-07',
-      inStock: true
-    }
-  ];
+  let isMounted = true;
 
-  setProducts(leatherInventory);
-  setLoadingProducts(false);
+  const loadProducts = async () => {
+    const fetchedProducts = await fetchProductsFromApi();
+
+    if (isMounted) {
+      setProducts(fetchedProducts);
+      setLoadingProducts(false);
+    }
+  };
+
+  void loadProducts();
+
+  return () => {
+    isMounted = false;
+  };
 }, []);
 
-  // Sync state with local storage safely on load
-  useEffect(() => {
-    try {
-      const savedCart = localStorage.getItem("waffle_scale_cart");
-      if (savedCart) {
-        setCart(JSON.parse(savedCart));
-      }
-    } catch (e) {
-      console.error("Failed to parse cached waffle engine array:", e);
-    }
-  }, []);
-
   // --- CART ENGINE LOGIC FUNCTIONS ---
-  const addToCart = (product: any) => {
-    setCart((prevCart) => {
-      const existingIndex = prevCart.findIndex((item) => item.id === product.id);
-      let newCart = [];
-      const accuratePrice = typeof product.price === "string" ? parseFloat(product.price) : product.price;
-
-      if (existingIndex > -1) {
-        newCart = [...prevCart];
-        newCart[existingIndex].quantity += 1;
-      } else {
-        newCart = [...prevCart, {
-          id: product.id,
-          name: product.name,
-          price: accuratePrice,
-          image_url: product.image_url,
-          quantity: 1
-        }];
-      }
-      localStorage.setItem("waffle_scale_cart", JSON.stringify(newCart));
-      return newCart;
-    });
-    setSelectedProduct(null); 
-    setIsCartOpen(true); 
+  const handleAddToCart = (product: any) => {
+    addToCart(product);
+    setSelectedProduct(null);
+    setIsCartOpen(true);
   };
 
-  const updateQuantity = (id: string, delta: number) => {
-    setCart((prevCart) => {
-      const newCart = prevCart.map((item) => {
-        if (item.id === id) {
-          const nextQty = item.quantity + delta;
-          return nextQty > 0 ? { ...item, quantity: nextQty } : item;
-        }
-        return item;
-      });
-      localStorage.setItem("waffle_scale_cart", JSON.stringify(newCart));
-      return newCart;
-    });
+  const handleUpdateQuantity = (id: string, delta: number) => {
+    updateQuantity(id, delta);
   };
 
-  const removeFromCart = (id: string) => {
-    setCart((prevCart) => {
-      const newCart = prevCart.filter((item) => item.id !== id);
-      localStorage.setItem("waffle_scale_cart", JSON.stringify(newCart));
-      return newCart;
-    });
+  const handleRemoveFromCart = (id: string) => {
+    removeFromCart(id);
   };
-
-  const totalCartPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const totalCartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   // Animation variants
   const fadeInUp: Variants = {
@@ -325,14 +220,14 @@ useEffect(() => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
               {products.slice(0, 3).map((product) => {
-                const productPrice = typeof product.price === "string" ? parseFloat(product.price) : product.price;
+                const productPrice = Number(typeof product.price === "string" ? parseFloat(product.price) : product.price ?? 0);
                 return (
                   <div key={product.id} className="group relative flex flex-col space-y-4">
                     <div 
                       onClick={() => setSelectedProduct(product)}
                       className="w-full aspect-[4/5] bg-brand-beige overflow-hidden rounded-xl border border-brand-sand/30 relative cursor-pointer"
                     >
-                      <img src={product.image_url} alt={product.name} className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700" />
+                      <img src={product.image ?? product.image_url} alt={product.name} className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700" />
                       <div className="absolute inset-0 bg-brand-dark/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                         <div className="bg-brand-cream/90 backdrop-blur-sm p-4 rounded-full text-brand-dark shadow-md scale-75 group-hover:scale-100 transition-transform duration-500">
                           <Eye size={18} />
@@ -346,7 +241,7 @@ useEffect(() => {
                         <h3 className="text-base font-medium uppercase tracking-wide text-brand-dark group-hover:text-brand-charcoal transition-colors">{product.name}</h3>
                         <p className="text-xs text-brand-charcoal/60 line-clamp-2 font-light leading-relaxed">{product.description}</p>
                       </div>
-                      <span className="font-mono text-sm font-semibold text-brand-dark bg-brand-beige px-2.5 py-1 rounded">R{productPrice.toFixed(2)}</span>
+                      <span className="font-mono text-sm font-semibold text-brand-dark bg-brand-beige px-2.5 py-1 rounded">R{isNaN(productPrice) ? '0.00' : productPrice.toFixed(2)}</span>
                     </div>
                     
                     <button 
@@ -408,7 +303,14 @@ useEffect(() => {
 
                     <div className="flex items-baseline space-x-3">
                       <span className="font-mono text-2xl font-bold text-brand-dark">
-                        R{(typeof selectedProduct.price === "string" ? parseFloat(selectedProduct.price) : selectedProduct.price).toFixed(2)}
+                        {(() => {
+                          const selectedPrice = Number(
+                            typeof selectedProduct.price === 'string'
+                              ? parseFloat(selectedProduct.price)
+                              : selectedProduct.price ?? 0
+                          );
+                          return `R${isNaN(selectedPrice) ? '0.00' : selectedPrice.toFixed(2)}`;
+                        })()}
                       </span>
                       <span className="text-[10px] uppercase text-emerald-600 font-semibold tracking-wider bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                         Hardware Ready
@@ -445,7 +347,7 @@ useEffect(() => {
                   </div>
 
                   <button 
-                    onClick={() => addToCart(selectedProduct)}
+                    onClick={() => handleAddToCart(selectedProduct)}
                     className="w-full bg-brand-dark text-brand-cream text-center py-4 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-brand-charcoal hover:shadow-xl hover:translate-y-[-1px] transition-all duration-300 cursor-pointer shadow-md mt-6"
                   >
                     <ShoppingBag size={14} />
@@ -458,68 +360,14 @@ useEffect(() => {
         )}
       </AnimatePresence>
 
-      {/* 6. SLIDE-OUT SHOPPING CART PANEL */}
-      <AnimatePresence>
-        {isCartOpen && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }} onClick={() => setIsCartOpen(false)} className="fixed inset-0 bg-black z-50 pointer-events-auto" />
-            <motion.div initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", damping: 25, stiffness: 200 }} className="fixed right-0 top-0 h-full w-full max-w-md bg-brand-cream border-l border-brand-sand z-50 p-8 flex flex-col justify-between shadow-2xl overflow-y-auto">
-              <div>
-                <div className="flex items-center justify-between mb-8 pb-4 border-b border-brand-sand/50">
-                  <div>
-                    <h2 className="text-lg font-medium uppercase tracking-widest text-brand-dark">Cart Items</h2>
-                    <p className="text-[10px] text-brand-charcoal/50 uppercase tracking-wider">System Allocation</p>
-                  </div>
-                  <button onClick={() => setIsCartOpen(false)} className="text-brand-dark p-2 hover:bg-brand-beige rounded-full transition-colors cursor-pointer"><X size={18} /></button>
-                </div>
-
-                {cart.length === 0 ? (
-                  <div className="text-center py-24 text-xs uppercase tracking-widest text-brand-charcoal/40 font-light">Your system hardware manifest is currently empty.</div>
-                ) : (
-                  <div className="space-y-6 max-h-[50vh] overflow-y-auto pr-2">
-                    {cart.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between space-x-4 border-b border-brand-sand/20 pb-4">
-                        <img src={item.image_url} alt={item.name} className="w-16 h-20 object-cover rounded bg-brand-beige border border-brand-sand/30" />
-                        <div className="flex-1 space-y-1">
-                          <h4 className="text-xs font-semibold uppercase tracking-wide text-brand-dark line-clamp-1">{item.name}</h4>
-                          <p className="text-xs text-brand-charcoal/60 font-mono">R{item.price.toFixed(2)}</p>
-                          <div className="flex items-center space-x-2 pt-1">
-                            <button onClick={() => updateQuantity(item.id, -1)} className="p-1 bg-brand-beige hover:bg-brand-sand/40 rounded text-brand-dark"><Minus size={10} /></button>
-                            <span className="text-xs font-mono px-2">{item.quantity}</span>
-                            <button onClick={() => updateQuantity(item.id, 1)} className="p-1 bg-brand-beige hover:bg-brand-sand/40 rounded text-brand-dark"><Plus size={10} /></button>
-                          </div>
-                        </div>
-                        <button onClick={() => removeFromCart(item.id)} className="text-brand-charcoal/40 hover:text-red-600 p-2 transition-colors"><Trash2 size={14} /></button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {cart.length > 0 && (
-                <div className="pt-6 border-t border-brand-sand/60 space-y-6 bg-brand-cream">
-                  <div className="flex justify-between items-center font-medium">
-                    <span className="text-xs uppercase tracking-widest text-brand-charcoal/60">Total Cost</span>
-                    <span className="font-mono text-base text-brand-dark bg-brand-beige px-3 py-1 rounded">R{totalCartPrice.toFixed(2)}</span>
-                  </div>
-
-                  <p className="text-[11px] text-brand-charcoal/60 uppercase tracking-wide leading-relaxed">
-                    Review your scale components. Final validation commits item allocation models directly into active facility deployment sub-nodes.
-                  </p>
-
-                  <Link 
-                    to="/checkout"
-                    className="w-full bg-brand-dark text-brand-cream py-4 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center space-x-2 cursor-pointer transition-transform active:scale-[0.99] text-center shadow-md hover:bg-brand-charcoal"
-                  >
-                    <span>Processed to Checkout</span>
-                    <ArrowRight size={14} />
-                  </Link>
-                </div>
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <CartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        cart={cart}
+        updateQuantity={handleUpdateQuantity}
+        removeFromCart={handleRemoveFromCart}
+        totalCartPrice={totalCartPrice}
+      />
 
     </div>
   );

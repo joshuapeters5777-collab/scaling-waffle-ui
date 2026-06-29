@@ -6,7 +6,6 @@ export function Navbar() {
   const nav = [
     { to: "/", label: "Home" },
     { to: "/products", label: "Collection" },
-    { to: "/cart", label: "Cart" },
   ];
 
   return (
@@ -27,7 +26,7 @@ export function Navbar() {
             <a
               key={i}
               href={n.to}
-              className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--brand-ink)] hover:text-[var(--brand-mute)] transition-colors"
+              className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--brand-ink)] hover:text-brand-dark transition-colors duration-300"
             >
               {n.label}
             </a>
@@ -37,7 +36,7 @@ export function Navbar() {
         {/* Right Sided Shopping Bag Anchor Link */}
         <a
           href="/cart"
-          className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--brand-ink)] hover:text-[var(--brand-mute)] transition-colors"
+          className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[var(--brand-ink)] hover:text-brand-dark transition-colors duration-300"
         >
           <ShoppingBag className="h-4 w-4" strokeWidth={1.25} />
           <span>Cart</span>

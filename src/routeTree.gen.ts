@@ -5,6 +5,7 @@ import { Route as RootRoute } from './routes/__root';
 import { Route as IndexRoute } from './routes/index';
 import { Route as ProductsRoute } from './routes/products';
 import { Route as CartRoute } from './routes/cart';
+import { Route as CheckoutRoute } from './routes/checkout';
 
 /* 2. Assemble and Bind the Structural Matrix Branch Links under the Master Layout Frame */
 // We dynamically chain structural child nodes safely onto our parent layout canvas
@@ -12,6 +13,7 @@ const routeTree = RootRoute.addChildren([
   IndexRoute as any,
   ProductsRoute as any,
   CartRoute as any,
+  CheckoutRoute as any,
 ]);
 
 /* 3. Construct the Core Router Assembly Instance Engine */

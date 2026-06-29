@@ -10,6 +10,8 @@ interface CartItemRowProps {
 
 export default function CartItemRow({ item, onUpdateQuantity, onRemove }: CartItemRowProps) {
   const { product, quantity, selectedMonogram } = item;
+  const unitPrice = Number(product.price ?? 0);
+  const lineTotal = unitPrice * quantity;
 
   return (
     <div className="flex items-center gap-6 p-6 bg-[#FFFFFF] border border-[#EAE4D5] transition-luxury hover:border-[#4A4A4A]">
@@ -48,7 +50,7 @@ export default function CartItemRow({ item, onUpdateQuantity, onRemove }: CartIt
           </div>
 
           <div className="text-right min-w-[5rem]">
-            <span className="text-xs font-semibold text-[#1E1E1E]">${(product.price * quantity).toLocaleString()}</span>
+            <span className="text-xs font-semibold text-[#1E1E1E]">${lineTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
 
           <button
