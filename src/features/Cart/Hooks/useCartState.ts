@@ -1,74 +1,85 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { Product } from '../../Products/types';
 import type { CartItem } from '../types';
 
-function normalizeCartItem(raw: unknown): CartItem | null {
-  if (!raw || typeof raw !== 'object') {
-    return null;
-  }
+const STORAGE_KEY = 'waffle_scale_cart';
 
-  const rawItem = raw as Record<string, any>;
-  const productSource = rawItem.product ?? rawItem;
-  const id = String(productSource.id ?? '');
+function normalizeItem(raw: any): CartItem {
+  const product = raw?.product ?? raw;
+  const price = typeof product?.price === 'string' ? parseFloat(product.price) : Number(product?.price ?? 0);
+  const quantity = Number(raw?.quantity ?? product?.quantity ?? 1);
 
-  if (!id) {
-    return null;
-  }
-
-  const quantity = Number(rawItem.quantity ?? productSource.quantity ?? 1);
+  const normalizedProduct: Product = {
+    id: String(product?.id ?? ''),
+    name: String(product?.name ?? 'Unknown product'),
+    category: String(product?.category ?? 'wallets') as Product['category'],
+    price: Number(Number.isFinite(price) ? price : 0),
+    quantity: Number(product?.quantity ?? 1),
+    description: String(product?.description ?? ''),
+    image: String(product?.image ?? product?.image_url ?? ''),
+    sku: String(product?.sku ?? ''),
+    inStock: Boolean(product?.inStock ?? product?.in_stock ?? true),
+  };
 
   return {
-    product: {
-      id,
-      name: String(productSource.name ?? 'Unknown product'),
-      category: String(productSource.category ?? 'wallets') as any,
-      price: Number(productSource.price ?? 0),
-      quantity: Number(productSource.quantity ?? 1),
-      description: String(productSource.description ?? ''),
-      image: String(productSource.image ?? productSource.image_url ?? ''),
-      sku: String(productSource.sku ?? ''),
-      inStock: Boolean(productSource.inStock ?? productSource.in_stock ?? true),
-    },
-    quantity: Math.max(1, quantity),
-    selectedMonogram:
-      String(rawItem.selectedMonogram ?? rawItem.selected_monogram ?? productSource.selectedMonogram ?? '') || undefined,
+    id: normalizedProduct.id,
+    name: normalizedProduct.name,
+    price: normalizedProduct.price,
+    quantity,
+    image_url: normalizedProduct.image,
+    sku: normalizedProduct.sku,
+    description: normalizedProduct.description,
+    category: normalizedProduct.category,
+    selectedMonogram: raw?.selectedMonogram ?? raw?.selected_monogram ?? undefined,
+    monogram: raw?.monogram ?? undefined,
+    product: normalizedProduct,
   };
 }
 
 export function useCartState() {
   const [cart, setCart] = useState<CartItem[]>([]);
-
-  const initialLoadComplete = useRef(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
-    const loadCartFromStorage = () => {
-      try {
-        const savedCart = localStorage.getItem('waffle_scale_cart');
-        if (!savedCart) {
-          return;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setCart(parsed.map(normalizeItem));
         }
-
-        const parsed = JSON.parse(savedCart) as unknown[];
-        if (!Array.isArray(parsed)) {
-          return;
-        }
-
-        const normalizedCart = parsed
-          .map(normalizeCartItem)
-          .filter((item): item is CartItem => item !== null);
-
-        setCart(normalizedCart);
-      } catch (error) {
-        console.error('Failed to load cart from localStorage:', error);
-      } finally {
-        initialLoadComplete.current = true;
       }
-    };
+    } catch (error) {
+      console.error('Failed to load saved cart:', error);
+    } finally {
+      setIsHydrated(true);
+    }
+  }, []);
 
-    loadCartFromStorage();
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+    } catch (error) {
+      console.error('Failed to persist cart:', error);
+    }
+  }, [cart, isHydrated]);
 
+  useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === 'waffle_scale_cart') {
-        loadCartFromStorage();
+      if (event.key !== STORAGE_KEY) return;
+      if (!event.newValue) {
+        setCart([]);
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(event.newValue);
+        if (Array.isArray(parsed)) {
+          setCart(parsed.map(normalizeItem));
+        }
+      } catch (error) {
+        console.error('Failed to sync cart from storage event:', error);
       }
     };
 
@@ -76,26 +87,16 @@ export function useCartState() {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  useEffect(() => {
-    if (!initialLoadComplete.current) {
-      return;
-    }
-    localStorage.setItem('waffle_scale_cart', JSON.stringify(cart));
-  }, [cart]);
+  const addToCart = (product: Product | any, selectedMonogram?: string) => {
+    const item = normalizeItem({ ...product, selectedMonogram, quantity: 1 });
 
-  const addToCart = (product: Record<string, any>) => {
-    setCart((prevCart) => {
-      const productId = String(product.id ?? '');
-      if (!productId) {
-        return prevCart;
-      }
-
-      const existingIndex = prevCart.findIndex((item) => item.product.id === productId);
-      const accuratePrice = Number(product.price ?? 0);
-      const imageUrl = String(product.image ?? product.image_url ?? '');
+    setCart((previous) => {
+      const existingIndex = previous.findIndex(
+        (cartItem) => cartItem.id === item.id && cartItem.selectedMonogram === item.selectedMonogram
+      );
 
       if (existingIndex > -1) {
-        const nextCart = [...prevCart];
+        const nextCart = [...previous];
         nextCart[existingIndex] = {
           ...nextCart[existingIndex],
           quantity: nextCart[existingIndex].quantity + 1,
@@ -103,50 +104,33 @@ export function useCartState() {
         return nextCart;
       }
 
-      return [
-        ...prevCart,
-        {
-          product: {
-            id: productId,
-            name: String(product.name ?? 'Unknown product'),
-            category: String(product.category ?? 'wallets') as any,
-            price: accuratePrice,
-            quantity: Number(product.quantity ?? 1),
-            description: String(product.description ?? ''),
-            image: imageUrl,
-            sku: String(product.sku ?? ''),
-            inStock: Boolean(product.inStock ?? product.in_stock ?? true),
-          },
-          quantity: 1,
-          selectedMonogram: undefined,
-        },
-      ];
+      return [...previous, item];
     });
   };
 
   const updateQuantity = (id: string, delta: number) => {
-    setCart((prevCart) =>
-      prevCart
-        .map((item) =>
-          item.product.id === id
-            ? { ...item, quantity: Math.max(1, item.quantity + delta) }
-            : item
-        )
+    setCart((previous) =>
+      previous
+        .map((item) => {
+          if (item.id !== id) return item;
+          const nextQty = item.quantity + delta;
+          return nextQty > 0 ? { ...item, quantity: nextQty } : item;
+        })
         .filter((item) => item.quantity > 0)
     );
   };
 
   const removeFromCart = (id: string) => {
-    setCart((prevCart) => prevCart.filter((item) => item.product.id !== id));
+    setCart((previous) => previous.filter((item) => item.id !== id));
   };
 
-  const totalCartPrice = useMemo(
-    () => cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+  const totalItems = useMemo(
+    () => cart.reduce((total, item) => total + item.quantity, 0),
     [cart]
   );
 
-  const totalCartItemsCount = useMemo(
-    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+  const totalPrice = useMemo(
+    () => cart.reduce((total, item) => total + item.price * item.quantity, 0),
     [cart]
   );
 
@@ -155,7 +139,7 @@ export function useCartState() {
     addToCart,
     updateQuantity,
     removeFromCart,
-    totalCartPrice,
-    totalCartItemsCount,
+    totalItems,
+    totalPrice,
   };
 }

@@ -1,85 +1,53 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { Product } from '../features/Products/types';
+import { createClient } from '@supabase/supabase-js';
 
-type SupabaseEnv = Record<string, string | undefined>;
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_PRODUCTS_TABLE = import.meta.env.VITE_SUPABASE_PRODUCTS_TABLE || 'products';
 
-const env = import.meta.env as SupabaseEnv;
-const supabaseUrl = env.VITE_SUPABASE_URL?.trim() ?? '';
-const supabaseAnonKey = env.VITE_SUPABASE_ANON_KEY?.trim() ?? '';
-export const SUPABASE_PRODUCTS_TABLE = env.VITE_SUPABASE_PRODUCTS_TABLE?.trim() || 'products';
+export const SUPABASE_IS_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-export const SUPABASE_IS_CONFIGURED = supabaseUrl.length > 0 && supabaseAnonKey.length > 0;
-
-if (!SUPABASE_IS_CONFIGURED) {
-  const missingKeys = [
-    !supabaseUrl ? 'VITE_SUPABASE_URL' : null,
-    !supabaseAnonKey ? 'VITE_SUPABASE_ANON_KEY' : null,
-  ].filter(Boolean).join(', ');
-
-  console.warn(
-    `[SUPABASE CONFIG] Missing keys: ${missingKeys}. Add them to scaling-waffle-ui/.env.local and restart Vite.`
-  );
-}
-
-const supabaseClient: SupabaseClient | null = SUPABASE_IS_CONFIGURED
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    })
+const supabase = SUPABASE_IS_CONFIGURED
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
   : null;
 
-export function getSupabaseClient(): SupabaseClient | null {
-  return supabaseClient;
-}
-
-export const supabase = getSupabaseClient();
-
-function normalizeProduct(row: Record<string, unknown>, index: number): Product {
-  const priceValue = row.price;
-  const parsedPrice = typeof priceValue === 'number'
-    ? priceValue
-    : typeof priceValue === 'string'
-      ? Number(priceValue)
-      : 0;
-
-  const quantityValue = row.quantity;
-  const parsedQuantity = typeof quantityValue === 'number'
-    ? quantityValue
-    : typeof quantityValue === 'string'
-      ? Number(quantityValue)
-      : 0;
-
-  return {
-    id: String(row.id ?? row.product_id ?? row.uuid ?? `${row.name ?? 'product'}-${index}`),
-    name: String(row.name ?? 'Untitled product'),
-    category: (String(row.category ?? 'wallets') as Product['category']),
-    price: Number.isFinite(parsedPrice) ? parsedPrice : 0,
-    quantity: Number.isFinite(parsedQuantity) ? parsedQuantity : 0,
-    description: String(row.description ?? ''),
-    image: String(row.image ?? row.image_url ?? ''),
-    sku: String(row.sku ?? ''),
-    inStock: Boolean(row.in_stock ?? row.inStock ?? parsedQuantity > 0),
-  };
-}
-
-export async function fetchProductsFromSupabase(): Promise<Product[]> {
-  const client = getSupabaseClient();
-
-  if (!client) {
+export async function fetchProductsFromSupabase() {
+  if (!supabase) {
     return [];
   }
 
-  const { data, error } = await client
+  const { data, error } = await supabase
     .from(SUPABASE_PRODUCTS_TABLE)
     .select('*')
-    .order('created_at', { ascending: true });
+    .order('name', { ascending: true });
 
   if (error) {
-    console.error('[SUPABASE PRODUCTS ERROR]', error.message);
+    console.error('Failed to fetch products from Supabase:', error.message);
     return [];
   }
 
-  return (data ?? []).map((row, index) => normalizeProduct(row as Record<string, unknown>, index));
+  const ALLOWED_CATEGORIES = ['wallets', 'belts', 'bags'] as const;
+
+  const normalizeCategory = (value: unknown) => {
+    const category = String(value ?? 'wallets').toLowerCase();
+    return ALLOWED_CATEGORIES.includes(category as typeof ALLOWED_CATEGORIES[number])
+      ? category as typeof ALLOWED_CATEGORIES[number]
+      : 'wallets';
+  };
+
+  return (data ?? []).map((raw: any) => {
+    const quantity = Number(raw.quantity ?? raw.qty ?? 1);
+    const inStock = raw.inStock ?? raw.in_stock ?? raw.available ?? quantity > 0;
+
+    return {
+      id: String(raw.id ?? raw.product_id ?? raw._id ?? ''),
+      name: String(raw.name ?? raw.title ?? 'Untitled Product'),
+      category: normalizeCategory(raw.category ?? raw.type),
+      price: Number(raw.price ?? 0),
+      quantity: quantity > 0 ? quantity : 1,
+      description: String(raw.description ?? raw.details ?? ''),
+      image: String(raw.image ?? raw.image_url ?? ''),
+      sku: String(raw.sku ?? raw.code ?? ''),
+      inStock: Boolean(inStock),
+    };
+  });
 }

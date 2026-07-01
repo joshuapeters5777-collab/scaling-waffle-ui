@@ -27,21 +27,28 @@ function CartRoute() {
           const raw = item as Record<string, any>;
           const productSource = raw.product ?? raw;
 
+          const product = {
+            id: String(productSource.id ?? ''),
+            name: String(productSource.name ?? 'Unknown product'),
+            category: String(productSource.category ?? 'wallets') as any,
+            price: Number(productSource.price ?? 0),
+            quantity: Number(productSource.quantity ?? 1),
+            description: String(productSource.description ?? ''),
+            image: String(productSource.image ?? productSource.image_url ?? ''),
+            sku: String(productSource.sku ?? ''),
+            inStock: Boolean(productSource.inStock ?? productSource.in_stock ?? true),
+          };
+
           return {
-            product: {
-              id: String(productSource.id ?? ''),
-              name: String(productSource.name ?? 'Unknown product'),
-              category: String(productSource.category ?? 'wallets') as any,
-              price: Number(productSource.price ?? 0),
-              quantity: Number(productSource.quantity ?? 1),
-              description: String(productSource.description ?? ''),
-              image: String(productSource.image ?? productSource.image_url ?? ''),
-              sku: String(productSource.sku ?? ''),
-              inStock: Boolean(
-                productSource.inStock ?? productSource.in_stock ?? true
-              ),
-            },
+            id: String(product.id ?? ''),
+            name: product.name,
+            price: product.price,
             quantity: Number(raw.quantity ?? productSource.quantity ?? 1),
+            image_url: product.image,
+            sku: product.sku,
+            description: product.description,
+            category: product.category,
+            product,
             selectedMonogram:
               String(raw.selectedMonogram ?? raw.selected_monogram ?? productSource.selectedMonogram ?? '') || undefined,
           } as CartItem;
@@ -93,7 +100,7 @@ function CartRoute() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-6 pt-6">
+    <div className="min-h-screen bg-white max-w-7xl mx-auto px-6 pt-6">
       {/* Route Backtracking Utility Link */}
       <div className="mb-8">
         <a

@@ -10,7 +10,7 @@ interface CartItemRowProps {
 
 export default function CartItemRow({ item, onUpdateQuantity, onRemove }: CartItemRowProps) {
   const { product, quantity, selectedMonogram } = item;
-  const unitPrice = Number(product.price ?? 0);
+  const unitPrice = Number(product?.price ?? 0);
   const lineTotal = unitPrice * quantity;
 
   return (

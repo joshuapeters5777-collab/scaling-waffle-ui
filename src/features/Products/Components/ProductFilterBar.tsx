@@ -1,4 +1,4 @@
-import { SlidersHorizontal, Search } from 'lucide-react';
+import { ArrowRight, SlidersHorizontal, Search } from 'lucide-react';
 import { ATELIER_CATEGORIES } from '../../../config/constants.ts';
 import type { AtelierCategory } from '../../../config/constants.ts';
 
@@ -7,13 +7,15 @@ interface ProductFilterBarProps {
   onCategoryChange: (category: AtelierCategory) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  onSearchSubmit: () => void;
 }
 
 export default function ProductFilterBar({
   activeCategory,
   onCategoryChange,
   searchQuery,
-  onSearchChange
+  onSearchChange,
+  onSearchSubmit
 }: ProductFilterBarProps) {
   return (
     <div className="border-b border-[#EAE4D5] pb-6 mb-12 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -37,17 +39,33 @@ export default function ProductFilterBar({
       </div>
 
       {/* Real-time Filter Input Box */}
-      <div className="relative w-full lg:w-72">
-        <span className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-[#4A4A4A]/40">
-          <Search size={14} strokeWidth={1.5} />
-        </span>
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="SEARCH COLLECTIONS..."
-          className="w-full bg-[#FFFFFF] border border-[#EAE4D5] pl-10 pr-4 py-2.5 text-xs tracking-wider text-[#1E1E1E] placeholder-[#4A4A4A]/30 font-light rounded-none focus:outline-none focus:border-[#1E1E1E] transition-luxury uppercase"
-        />
+      <div className="relative w-full lg:w-96">
+        <div className="rounded-full border border-[#EAE4D5] bg-white px-4 py-3 shadow-sm flex items-center gap-3">
+          <span className="text-[#4A4A4A]/50">
+            <Search size={16} strokeWidth={1.5} />
+          </span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                onSearchSubmit();
+              }
+            }}
+            placeholder="SEARCH COLLECTIONS..."
+            className="w-full bg-transparent text-sm tracking-wider text-[#1E1E1E] placeholder-[#4A4A4A]/30 font-light outline-none uppercase"
+          />
+          <button
+            type="button"
+            onClick={onSearchSubmit}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F4F4F1] text-[#1E1E1E] transition hover:bg-[#E9E9E4]"
+            aria-label="Search"
+          >
+            <ArrowRight size={16} />
+          </button>
+        </div>
       </div>
       
     </div>

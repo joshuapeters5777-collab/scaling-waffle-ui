@@ -5,14 +5,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import type { Variants } from "framer-motion";
 import { 
   ArrowRight, Cpu, ShoppingBag, Layers, 
-  Loader2, X, 
-  Eye, Info, Radio, Zap
+  Loader2, X, Plus, Minus, Trash2, 
+  Eye, Info, Radio, Zap, Search, Camera
 } from "lucide-react";
-import { createRoute, Link } from "@tanstack/react-router";
+import { createRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Route as RootRoute } from "./__root";
-import { fetchProductsFromApi } from "../lib/api";
-import { useCartState } from '../features/Cart/Hooks/useCartState';
-import CartDrawer from '../features/Cart/Components/CartDrawer';
+import { fetchProductsFromSupabase } from "../lib/supabase";
+import { useCartState } from "../features/Cart/Hooks/useCartState";
 
 export const Route = createRoute({
   getParentRoute: () => RootRoute,
@@ -23,24 +22,31 @@ export const Route = createRoute({
 export function Home() {
   const [products, setProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
-  
-  // Shopping Cart & Details Overlay Engine States
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
+
+  const [homeSearch, setHomeSearch] = useState('');
+  const navigate = useNavigate();
+
   const {
     cart,
     addToCart,
     updateQuantity,
     removeFromCart,
-    totalCartPrice,
-    totalCartItemsCount,
+    totalItems: totalCartItemsCount,
+    totalPrice: totalCartPrice,
   } = useCartState();
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any | null>(null); 
+
+  const handleHomeSearch = () => {
+    const query = homeSearch.trim();
+    navigate({ to: query ? `/products?query=${encodeURIComponent(query)}` : '/products' });
+  };
 
 useEffect(() => {
   let isMounted = true;
 
   const loadProducts = async () => {
-    const fetchedProducts = await fetchProductsFromApi();
+    const fetchedProducts = await fetchProductsFromSupabase();
 
     if (isMounted) {
       setProducts(fetchedProducts);
@@ -54,21 +60,6 @@ useEffect(() => {
     isMounted = false;
   };
 }, []);
-
-  // --- CART ENGINE LOGIC FUNCTIONS ---
-  const handleAddToCart = (product: any) => {
-    addToCart(product);
-    setSelectedProduct(null);
-    setIsCartOpen(true);
-  };
-
-  const handleUpdateQuantity = (id: string, delta: number) => {
-    updateQuantity(id, delta);
-  };
-
-  const handleRemoveFromCart = (id: string) => {
-    removeFromCart(id);
-  };
 
   // Animation variants
   const fadeInUp: Variants = {
@@ -111,7 +102,7 @@ useEffect(() => {
       </motion.header>
 
       {/* 2. CINEMATIC HERO SECTION */}
-      <section className="relative h-screen flex flex-col justify-center items-center px-6 pt-24 overflow-hidden">
+      <section className="relative min-h-[80vh] flex flex-col justify-start items-center px-6 pt-20 pb-10 overflow-visible">
         <div className="absolute inset-0 grid grid-cols-4 pointer-events-none opacity-20">
           <div className="border-r border-brand-sand"></div>
           <div className="border-r border-brand-sand"></div>
@@ -120,6 +111,41 @@ useEffect(() => {
         </div>
 
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="text-center z-10 space-y-8 max-w-4xl">
+          <motion.div variants={fadeInUp} className="relative z-20 mx-auto max-w-3xl space-y-4">
+            <div className="rounded-full border border-brand-sand/60 bg-white px-4 py-3 shadow-sm flex items-center gap-3">
+              <Search size={18} className="text-brand-charcoal/50" />
+              <input
+                type="text"
+                value={homeSearch}
+                onChange={(e) => setHomeSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleHomeSearch()}
+                placeholder="Search products"
+                className="w-full bg-transparent text-sm text-brand-dark placeholder:text-brand-charcoal/50 outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleHomeSearch}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-dark text-brand-cream transition hover:bg-brand-charcoal"
+              >
+                <Camera size={16} />
+              </button>
+            </div>
+
+            <Link
+              to="/offers"
+              className="group relative flex items-center justify-between rounded-full border border-emerald-200 bg-emerald-50 px-5 py-4 shadow-sm transition duration-300 hover:border-emerald-300 hover:bg-emerald-100"
+            >
+              <div className="flex items-center gap-3">
+                <span className="h-3 w-3 rounded-full bg-emerald-600" />
+                <div className="text-left">
+                  <p className="text-[10px] uppercase tracking-[0.35em] text-emerald-700">Offer zone</p>
+                  <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-900">Free shipping · Price adjustment within 30 days</p>
+                </div>
+              </div>
+              <ArrowRight size={16} className="text-emerald-900" />
+            </Link>
+          </motion.div>
+
           <div className="overflow-hidden py-2">
             <motion.h1 variants={fadeInUp} className="text-6xl md:text-8xl font-light tracking-tighter leading-none uppercase">
               Scale Your <br /> <span className="font-serif italic font-normal text-brand-charcoal/80">Waffle</span> Production
@@ -220,7 +246,7 @@ useEffect(() => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
               {products.slice(0, 3).map((product) => {
-                const productPrice = Number(typeof product.price === "string" ? parseFloat(product.price) : product.price ?? 0);
+                const productPrice = typeof product.price === "string" ? parseFloat(product.price) : product.price;
                 return (
                   <div key={product.id} className="group relative flex flex-col space-y-4">
                     <div 
@@ -241,7 +267,7 @@ useEffect(() => {
                         <h3 className="text-base font-medium uppercase tracking-wide text-brand-dark group-hover:text-brand-charcoal transition-colors">{product.name}</h3>
                         <p className="text-xs text-brand-charcoal/60 line-clamp-2 font-light leading-relaxed">{product.description}</p>
                       </div>
-                      <span className="font-mono text-sm font-semibold text-brand-dark bg-brand-beige px-2.5 py-1 rounded">R{isNaN(productPrice) ? '0.00' : productPrice.toFixed(2)}</span>
+                      <span className="font-mono text-sm font-semibold text-brand-dark bg-brand-beige px-2.5 py-1 rounded">R{productPrice.toFixed(2)}</span>
                     </div>
                     
                     <button 
@@ -303,14 +329,7 @@ useEffect(() => {
 
                     <div className="flex items-baseline space-x-3">
                       <span className="font-mono text-2xl font-bold text-brand-dark">
-                        {(() => {
-                          const selectedPrice = Number(
-                            typeof selectedProduct.price === 'string'
-                              ? parseFloat(selectedProduct.price)
-                              : selectedProduct.price ?? 0
-                          );
-                          return `R${isNaN(selectedPrice) ? '0.00' : selectedPrice.toFixed(2)}`;
-                        })()}
+                        R{(typeof selectedProduct.price === "string" ? parseFloat(selectedProduct.price) : selectedProduct.price).toFixed(2)}
                       </span>
                       <span className="text-[10px] uppercase text-emerald-600 font-semibold tracking-wider bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                         Hardware Ready
@@ -347,7 +366,7 @@ useEffect(() => {
                   </div>
 
                   <button 
-                    onClick={() => handleAddToCart(selectedProduct)}
+                    onClick={() => addToCart(selectedProduct)}
                     className="w-full bg-brand-dark text-brand-cream text-center py-4 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-brand-charcoal hover:shadow-xl hover:translate-y-[-1px] transition-all duration-300 cursor-pointer shadow-md mt-6"
                   >
                     <ShoppingBag size={14} />
@@ -360,14 +379,68 @@ useEffect(() => {
         )}
       </AnimatePresence>
 
-      <CartDrawer
-        isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
-        cart={cart}
-        updateQuantity={handleUpdateQuantity}
-        removeFromCart={handleRemoveFromCart}
-        totalCartPrice={totalCartPrice}
-      />
+      {/* 6. SLIDE-OUT SHOPPING CART PANEL */}
+      <AnimatePresence>
+        {isCartOpen && (
+          <>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 0.5 }} exit={{ opacity: 0 }} onClick={() => setIsCartOpen(false)} className="fixed inset-0 bg-black z-50 pointer-events-auto" />
+            <motion.div initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", damping: 25, stiffness: 200 }} className="fixed right-0 top-0 h-full w-full max-w-md bg-brand-cream border-l border-brand-sand z-50 p-8 flex flex-col justify-between shadow-2xl overflow-y-auto">
+              <div>
+                <div className="flex items-center justify-between mb-8 pb-4 border-b border-brand-sand/50">
+                  <div>
+                    <h2 className="text-lg font-medium uppercase tracking-widest text-brand-dark">Cart Items</h2>
+                    <p className="text-[10px] text-brand-charcoal/50 uppercase tracking-wider">System Allocation</p>
+                  </div>
+                  <button onClick={() => setIsCartOpen(false)} className="text-brand-dark p-2 hover:bg-brand-beige rounded-full transition-colors cursor-pointer"><X size={18} /></button>
+                </div>
+
+                {cart.length === 0 ? (
+                  <div className="text-center py-24 text-xs uppercase tracking-widest text-brand-charcoal/40 font-light">Your system hardware manifest is currently empty.</div>
+                ) : (
+                  <div className="space-y-6 max-h-[50vh] overflow-y-auto pr-2">
+                    {cart.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between space-x-4 border-b border-brand-sand/20 pb-4">
+                        <img src={item.image_url} alt={item.name} className="w-16 h-20 object-cover rounded bg-brand-beige border border-brand-sand/30" />
+                        <div className="flex-1 space-y-1">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-brand-dark line-clamp-1">{item.name}</h4>
+                          <p className="text-xs text-brand-charcoal/60 font-mono">R{item.price.toFixed(2)}</p>
+                          <div className="flex items-center space-x-2 pt-1">
+                            <button onClick={() => updateQuantity(item.id, -1)} className="p-1 bg-brand-beige hover:bg-brand-sand/40 rounded text-brand-dark"><Minus size={10} /></button>
+                            <span className="text-xs font-mono px-2">{item.quantity}</span>
+                            <button onClick={() => updateQuantity(item.id, 1)} className="p-1 bg-brand-beige hover:bg-brand-sand/40 rounded text-brand-dark"><Plus size={10} /></button>
+                          </div>
+                        </div>
+                        <button onClick={() => removeFromCart(item.id)} className="text-brand-charcoal/40 hover:text-red-600 p-2 transition-colors"><Trash2 size={14} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {cart.length > 0 && (
+                <div className="pt-6 border-t border-brand-sand/60 space-y-6 bg-brand-cream">
+                  <div className="flex justify-between items-center font-medium">
+                    <span className="text-xs uppercase tracking-widest text-brand-charcoal/60">Total Cost</span>
+                    <span className="font-mono text-base text-brand-dark bg-brand-beige px-3 py-1 rounded">R{totalCartPrice.toFixed(2)}</span>
+                  </div>
+
+                  <p className="text-[11px] text-brand-charcoal/60 uppercase tracking-wide leading-relaxed">
+                    Review your scale components. Final validation commits item allocation models directly into active facility deployment sub-nodes.
+                  </p>
+
+                  <Link 
+                    to="/checkout"
+                    className="w-full bg-brand-dark text-brand-cream py-4 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center space-x-2 cursor-pointer transition-transform active:scale-[0.99] text-center shadow-md hover:bg-brand-charcoal"
+                  >
+                    <span>Processed to Checkout</span>
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              )}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
     </div>
   );

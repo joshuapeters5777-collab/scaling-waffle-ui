@@ -24,7 +24,7 @@ const env = import.meta.env as Record<string, string | undefined>;
 
 const VITE_API_BASE_URL = env.VITE_API_BASE_URL && env.VITE_API_BASE_URL.trim() !== ''
   ? env.VITE_API_BASE_URL
-  : 'http://localhost:4200';
+  : 'http://localhost:4000';
 
 const VITE_ADMIN_EMAIL = env.VITE_ADMIN_EMAIL ?? 'joshuapeters5777@gmail.com';
 const VITE_STRIPE_PUBLISHABLE_KEY = env.VITE_STRIPE_PUBLISHABLE_KEY ?? '';
