@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Lock } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router'; // 1. Import the TanStack navigation hook
 import type { OrderSummary, CartItem } from '../types';
-import { checkoutApi } from '../Services/checkoutApi';
+// import { checkoutApi } from '../Services/checkoutApi'; // 2. Comment this out until your backend is ready
 import Button from '../../../components/ui/Button';
 
 interface OrderSummaryCardProps {
@@ -9,20 +10,33 @@ interface OrderSummaryCardProps {
   rawItems: CartItem[];
 }
 
-export default function OrderSummaryCard({ summary, rawItems }: OrderSummaryCardProps) {
+export default function OrderSummaryCard({ summary }: OrderSummaryCardProps) {
   const [isProcessing, setIsProcessing] = useState(false);
+  const navigate = useNavigate(); // 3. Initialize the navigation hook
 
   const handleCheckoutHandshake = async () => {
+    setIsProcessing(true);
+    
+    // Simulate a brief loading state so the button spinner looks premium, then redirect
+    setTimeout(() => {
+      setIsProcessing(false);
+      // 4. Force TanStack Router to redirect to your local checkout page
+      navigate({ to: '/checkout' }); 
+    }, 800);
+
+    /* ========================================================================
+    KEEP THIS FOR LATER: 
+    When you build your Stripe backend, you will swap back to this code!
+    ========================================================================
     try {
-      setIsProcessing(true);
       const { checkoutUrl } = await checkoutApi.createCheckoutSession(rawItems);
       window.location.href = checkoutUrl;
     } catch (err) {
       console.error(err);
       alert('Checkout pipeline initialization structural failure.');
-    } finally {
       setIsProcessing(false);
     }
+    */
   };
 
   return (
@@ -34,7 +48,7 @@ export default function OrderSummaryCard({ summary, rawItems }: OrderSummaryCard
       {!summary.isEligibleForFreeShipping && summary.subtotal > 0 && (
         <div className="bg-[#F8F7F4] border border-[#EAE4D5] p-3 mb-6 text-center">
           <p className="text-[11px] tracking-wide text-[#4A4A4A]">
-            Add <span className="font-semibold text-[#1E1E1E]">${summary.amountUntilFreeShipping}</span> more to unlock complimentary courier delivery.
+            Add <span className="font-semibold text-[#1E1E1E]">${summary.amountUntilFreeShipping.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> more to unlock complimentary courier delivery.
           </p>
         </div>
       )}
@@ -51,14 +65,16 @@ export default function OrderSummaryCard({ summary, rawItems }: OrderSummaryCard
         <div className="flex justify-between">
           <span className="text-[#4A4A4A]">Secure Courier Transport</span>
           <span className="text-[#1E1E1E] font-medium">
-            {summary.shipping === 0 ? 'COMPLIMENTARY' : `$${summary.shipping}`}
+            {summary.shipping === 0
+              ? 'COMPLIMENTARY'
+              : `$${summary.shipping.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           </span>
         </div>
       </div>
 
       <div className="flex justify-between items-baseline mb-8">
         <span className="text-xs tracking-wider uppercase text-[#1E1E1E]">Total Amount</span>
-        <span className="text-lg font-semibold text-[#1E1E1E]">${summary.total.toLocaleString()}</span>
+        <span className="text-lg font-semibold text-[#1E1E1E]">${summary.total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
       </div>
 
       <Button

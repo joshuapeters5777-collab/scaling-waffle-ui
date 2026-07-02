@@ -5,6 +5,9 @@ interface AppEnvironment {
   /** Target backend workspace address hosting endpoint controllers */
   VITE_API_BASE_URL: string;
   
+  /** Local admin email used for backend seed tooling */
+  VITE_ADMIN_EMAIL: string;
+  
   /** Stripe live or test environment public publishable identifier key token */
   VITE_STRIPE_PUBLISHABLE_KEY: string;
   
@@ -23,6 +26,7 @@ const VITE_API_BASE_URL = env.VITE_API_BASE_URL && env.VITE_API_BASE_URL.trim() 
   ? env.VITE_API_BASE_URL
   : 'http://localhost:4000';
 
+const VITE_ADMIN_EMAIL = env.VITE_ADMIN_EMAIL ?? 'joshuapeters5777@gmail.com';
 const VITE_STRIPE_PUBLISHABLE_KEY = env.VITE_STRIPE_PUBLISHABLE_KEY ?? '';
 
 const MODE = (env.MODE as AppEnvironment['MODE']) ?? 'development';
@@ -32,11 +36,12 @@ if (!env.VITE_API_BASE_URL) {
   // so the UI still renders for design and layout purposes.
   // Replace these with secure values for staging/production deployments.
   // eslint-disable-next-line no-console
-  console.warn('[ENV WARNING] VITE_API_BASE_URL not set — falling back to http://localhost:4000');
+  console.warn('[ENV WARNING] VITE_API_BASE_URL not set — falling back to http://localhost:4200');
 }
 
 export const ENV: AppEnvironment = Object.freeze({
   VITE_API_BASE_URL,
+  VITE_ADMIN_EMAIL,
   VITE_STRIPE_PUBLISHABLE_KEY,
   MODE,
 });

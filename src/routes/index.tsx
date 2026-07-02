@@ -6,10 +6,12 @@ import type { Variants } from "framer-motion";
 import { 
   ArrowRight, Cpu, ShoppingBag, Layers, 
   Loader2, X, Plus, Minus, Trash2, 
-  Eye, Info, Radio, Zap, Flame, Grid
+  Eye, Info, Radio, Zap, Search, Camera
 } from "lucide-react";
-import { createRoute, Link } from "@tanstack/react-router";
+import { createRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Route as RootRoute } from "./__root";
+import { fetchProductsFromSupabase } from "../lib/supabase";
+import { useCartState } from "../features/Cart/Hooks/useCartState";
 
 export const Route = createRoute({
   getParentRoute: () => RootRoute,
@@ -17,163 +19,47 @@ export const Route = createRoute({
   component: Home,
 });
 
-interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  image_url: string;
-  quantity: number;
-}
-
 export function Home() {
   const [products, setProducts] = useState<any[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
-  
-  // Shopping Cart & Details Overlay Engine States
-  const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any | null>(null); 
+  const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
+
+  const [homeSearch, setHomeSearch] = useState('');
+  const navigate = useNavigate();
+
+  const {
+    cart,
+    addToCart,
+    updateQuantity,
+    removeFromCart,
+    totalItems: totalCartItemsCount,
+    totalPrice: totalCartPrice,
+  } = useCartState();
+
+  const handleHomeSearch = () => {
+    const query = homeSearch.trim();
+    navigate({ to: query ? `/products?query=${encodeURIComponent(query)}` : '/products' });
+  };
 
 useEffect(() => {
-  const leatherInventory = [
-    {
-      id: 'w1',
-      name: 'The Classic Bifold Wallet',
-      category: 'wallets',
-      price: 320,
-      image_url: 'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=600&q=80',
-      description: 'Hand-stitched full-grain French calfskin featuring four refined quick-access credit card slots and an elegant raw edges outline finish.',
-      sku: 'SW-WL-01',
-      inStock: true
-    },
-    {
-      id: 'b1',
-      name: 'Atelier Dress Belt',
-      category: 'belts',
-      price: 280,
-      image_url: 'https://images.unsplash.com/photo-1624222247344-550fb8ef9481?auto=format&fit=crop&w=600&q=80',
-      description: 'Vegetable-tanned premium bridle leather strap featuring a heavy, solid brushed-brass hardware buckle framework.',
-      sku: 'SW-BT-09',
-      inStock: true
-    },
-    {
-      id: 'g1',
-      name: 'The Weekender Duffle Bag',
-      category: 'bags',
-      price: 1150,
-      image_url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80',
-      description: 'Expansive premium travel silhouette meticulously crafted from robust, durable pebbled luxury hide leather.',
-      sku: 'SW-BG-04',
-      inStock: true
-    },
-    {
-      id: 'w2',
-      name: 'Minimalist Card Carrier',
-      category: 'wallets',
-      price: 190,
-      image_url: 'https://images.unsplash.com/photo-1588444837495-c6cfeb53f32d?auto=format&fit=crop&w=600&q=80',
-      description: 'Ultra-slim structural format designed specifically for streamlined pocket deployment. Accommodates up to six essentials.',
-      sku: 'SW-WL-05',
-      inStock: false // Triggers our "Awaiting Restock" modal overlay configuration
-    },
-    {
-      id: 'g2',
-      name: 'Atelier Daily Messenger Bag',
-      category: 'bags',
-      price: 740,
-      image_url: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80',
-      description: 'Sleek commuter sizing built with an integrated padded laptop chamber and premium reinforced magnetic clasp points.',
-      sku: 'SW-BG-12',
-      inStock: true
-    },
-    {
-      id: 'a1',
-      name: 'Calfskin Passport Case',
-      category: 'accessories',
-      price: 145,
-      image_url: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80',
-      description: 'Elegant dual-flap travel wallet engineered to protect vital documents with a soft micro-suede internal protective layer.',
-      sku: 'SW-AC-02',
-      inStock: true
-    },
-    {
-      id: 'a2',
-      name: 'Structured Key Organizer',
-      category: 'accessories',
-      price: 95,
-      image_url: 'https://images.unsplash.com/photo-1508746829417-e6f548d8d6ed?auto=format&fit=crop&w=600&q=80',
-      description: 'Premium silent structural design holding up to seven keys on a solid surgical stainless steel locking post system.',
-      sku: 'SW-AC-07',
-      inStock: true
-    }
-  ];
+  let isMounted = true;
 
-  setProducts(leatherInventory);
-  setLoadingProducts(false);
+  const loadProducts = async () => {
+    const fetchedProducts = await fetchProductsFromSupabase();
+
+    if (isMounted) {
+      setProducts(fetchedProducts);
+      setLoadingProducts(false);
+    }
+  };
+
+  void loadProducts();
+
+  return () => {
+    isMounted = false;
+  };
 }, []);
-
-  // Sync state with local storage safely on load
-  useEffect(() => {
-    try {
-      const savedCart = localStorage.getItem("waffle_scale_cart");
-      if (savedCart) {
-        setCart(JSON.parse(savedCart));
-      }
-    } catch (e) {
-      console.error("Failed to parse cached waffle engine array:", e);
-    }
-  }, []);
-
-  // --- CART ENGINE LOGIC FUNCTIONS ---
-  const addToCart = (product: any) => {
-    setCart((prevCart) => {
-      const existingIndex = prevCart.findIndex((item) => item.id === product.id);
-      let newCart = [];
-      const accuratePrice = typeof product.price === "string" ? parseFloat(product.price) : product.price;
-
-      if (existingIndex > -1) {
-        newCart = [...prevCart];
-        newCart[existingIndex].quantity += 1;
-      } else {
-        newCart = [...prevCart, {
-          id: product.id,
-          name: product.name,
-          price: accuratePrice,
-          image_url: product.image_url,
-          quantity: 1
-        }];
-      }
-      localStorage.setItem("waffle_scale_cart", JSON.stringify(newCart));
-      return newCart;
-    });
-    setSelectedProduct(null); 
-    setIsCartOpen(true); 
-  };
-
-  const updateQuantity = (id: string, delta: number) => {
-    setCart((prevCart) => {
-      const newCart = prevCart.map((item) => {
-        if (item.id === id) {
-          const nextQty = item.quantity + delta;
-          return nextQty > 0 ? { ...item, quantity: nextQty } : item;
-        }
-        return item;
-      });
-      localStorage.setItem("waffle_scale_cart", JSON.stringify(newCart));
-      return newCart;
-    });
-  };
-
-  const removeFromCart = (id: string) => {
-    setCart((prevCart) => {
-      const newCart = prevCart.filter((item) => item.id !== id);
-      localStorage.setItem("waffle_scale_cart", JSON.stringify(newCart));
-      return newCart;
-    });
-  };
-
-  const totalCartPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const totalCartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   // Animation variants
   const fadeInUp: Variants = {
@@ -216,7 +102,7 @@ useEffect(() => {
       </motion.header>
 
       {/* 2. CINEMATIC HERO SECTION */}
-      <section className="relative h-screen flex flex-col justify-center items-center px-6 pt-24 overflow-hidden">
+      <section className="relative min-h-[80vh] flex flex-col justify-start items-center px-6 pt-20 pb-10 overflow-visible">
         <div className="absolute inset-0 grid grid-cols-4 pointer-events-none opacity-20">
           <div className="border-r border-brand-sand"></div>
           <div className="border-r border-brand-sand"></div>
@@ -225,6 +111,41 @@ useEffect(() => {
         </div>
 
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="text-center z-10 space-y-8 max-w-4xl">
+          <motion.div variants={fadeInUp} className="relative z-20 mx-auto max-w-3xl space-y-4">
+            <div className="rounded-full border border-brand-sand/60 bg-white px-4 py-3 shadow-sm flex items-center gap-3">
+              <Search size={18} className="text-brand-charcoal/50" />
+              <input
+                type="text"
+                value={homeSearch}
+                onChange={(e) => setHomeSearch(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleHomeSearch()}
+                placeholder="Search products"
+                className="w-full bg-transparent text-sm text-brand-dark placeholder:text-brand-charcoal/50 outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleHomeSearch}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-dark text-brand-cream transition hover:bg-brand-charcoal"
+              >
+                <Camera size={16} />
+              </button>
+            </div>
+
+            <Link
+              to="/offers"
+              className="group relative flex items-center justify-between rounded-full border border-emerald-200 bg-emerald-50 px-5 py-4 shadow-sm transition duration-300 hover:border-emerald-300 hover:bg-emerald-100"
+            >
+              <div className="flex items-center gap-3">
+                <span className="h-3 w-3 rounded-full bg-emerald-600" />
+                <div className="text-left">
+                  <p className="text-[10px] uppercase tracking-[0.35em] text-emerald-700">Offer zone</p>
+                  <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-900">Free shipping · Price adjustment within 30 days</p>
+                </div>
+              </div>
+              <ArrowRight size={16} className="text-emerald-900" />
+            </Link>
+          </motion.div>
+
           <div className="overflow-hidden py-2">
             <motion.h1 variants={fadeInUp} className="text-6xl md:text-8xl font-light tracking-tighter leading-none uppercase">
               Scale Your <br /> <span className="font-serif italic font-normal text-brand-charcoal/80">Waffle</span> Production
@@ -332,7 +253,7 @@ useEffect(() => {
                       onClick={() => setSelectedProduct(product)}
                       className="w-full aspect-[4/5] bg-brand-beige overflow-hidden rounded-xl border border-brand-sand/30 relative cursor-pointer"
                     >
-                      <img src={product.image_url} alt={product.name} className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700" />
+                      <img src={product.image ?? product.image_url} alt={product.name} className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700" />
                       <div className="absolute inset-0 bg-brand-dark/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                         <div className="bg-brand-cream/90 backdrop-blur-sm p-4 rounded-full text-brand-dark shadow-md scale-75 group-hover:scale-100 transition-transform duration-500">
                           <Eye size={18} />

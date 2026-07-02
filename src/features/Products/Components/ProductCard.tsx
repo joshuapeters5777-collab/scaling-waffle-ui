@@ -35,6 +35,10 @@ export default function ProductCard({ product, onSelect }: ProductCardProps) {
             <span className="text-xs font-semibold text-[#1E1E1E]">${product.price.toLocaleString()}</span>
           </div>
           <p className="text-[10px] text-[#4A4A4A]/60 mt-0.5 tracking-widest uppercase">{product.sku}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] uppercase tracking-[0.28em] text-[#4A4A4A]/70">
+            <span>{product.inStock ? `${product.quantity} in stock` : 'Out of stock'}</span>
+            <span className="font-semibold text-[#1E1E1E]">{product.category}</span>
+          </div>
           <p className="text-xs text-[#4A4A4A] mt-3 font-light leading-relaxed line-clamp-2">
             {product.description}
           </p>

@@ -1,8 +1,16 @@
 import type { Product } from '../Products/types';
 
 export interface CartItem {
-  product: Product;
+  id: string;
+  name: string;
+  price: number;
   quantity: number;
+  image_url: string;
+  sku?: string;
+  description?: string;
+  category?: string;
+  product: Product;
+  monogram?: string;
   selectedMonogram?: string;
 }
 
