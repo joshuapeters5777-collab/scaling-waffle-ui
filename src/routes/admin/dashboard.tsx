@@ -5,7 +5,7 @@ import { Route as AdminRoute } from '../admin';
 import type { Product } from '../../features/Products/types';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
-import { createAdminProduct, deleteAdminProduct, fetchAdminProducts, patchAdminProduct, probeAdminApi } from '../../features/Admin/adminApi';
+import { createAdminProduct, deleteAdminProduct, fetchAdminProducts, patchAdminProduct, getStoredAdminEmail, hasStoredAdminSession, loginAdmin, probeAdminApi, setStoredAdminAuth } from '../../features/Admin/adminApi';
 
 export const Route = createRoute({
   getParentRoute: () => AdminRoute,
@@ -31,9 +31,14 @@ function AdminDashboardRoute() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [loginInput, setLoginInput] = useState(getStoredAdminEmail());
+  const [passwordInput, setPasswordInput] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(hasStoredAdminSession());
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     let isMounted = true;
 
     const load = async () => {
@@ -49,7 +54,7 @@ function AdminDashboardRoute() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const metrics = useMemo(() => {
     const totalValue = products.reduce((acc, product) => acc + product.price * Math.max(product.quantity, 1), 0);
@@ -65,6 +70,24 @@ function AdminDashboardRoute() {
       categoryBreakdown,
     };
   }, [products]);
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextEmail = loginInput.trim();
+    if (!nextEmail) {
+      setFeedback('Enter the admin email configured on the backend.');
+      return;
+    }
+
+    try {
+      const response = await loginAdmin(nextEmail, passwordInput);
+      setStoredAdminAuth(response.email, response.token);
+      setIsAuthenticated(true);
+      setFeedback('Signed in. You can manage inventory now.');
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : 'Unable to sign in.');
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -130,6 +153,26 @@ function AdminDashboardRoute() {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-6 lg:flex-row lg:px-8">
+      {!isAuthenticated ? (
+        <div className="w-full rounded-none border border-[#EAE4D5] bg-[#FFFFFF] p-6">
+          <p className="text-[10px] uppercase tracking-[0.35em] text-[#4A4A4A]/65">Admin access</p>
+          <h1 className="mt-2 text-3xl font-light tracking-[0.2em] text-[#1E1E1E]">Sign in to the dashboard</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#4A4A4A]">
+            The backend validates admin access using the email address sent in the request header. Use the same email configured on the API server, which defaults to joshuapeters5777@gmail.com.
+          </p>
+
+          <form className="mt-6 max-w-md space-y-4" onSubmit={handleLogin}>
+            <Input label="Admin email" value={loginInput} onChange={(event) => setLoginInput(event.target.value)} required />
+            <Input label="Admin password" type="password" value={passwordInput} onChange={(event) => setPasswordInput(event.target.value)} required />
+            <Button type="submit">Continue to dashboard</Button>
+          </form>
+
+          {feedback ? <p className="mt-4 text-[11px] uppercase tracking-[0.2em] text-[#4A4A4A]/70">{feedback}</p> : null}
+        </div>
+      ) : null}
+
+      {isAuthenticated ? (
+      <>
       <aside className="w-full rounded-none border border-[#EAE4D5] bg-[#F8F7F4] p-5 lg:sticky lg:top-24 lg:h-fit lg:w-72">
         <div className="flex items-center justify-between gap-3 border-b border-[#EAE4D5] pb-4">
           <div>
@@ -163,6 +206,9 @@ function AdminDashboardRoute() {
               <ArrowLeft size={14} />
               Public Atelier Storefront
             </span>
+          </Button>
+          <Button variant="text" className="mt-3 w-full justify-start px-0" onClick={() => { setStoredAdminAuth('', ''); setIsAuthenticated(false); setPasswordInput(''); setFeedback('Signed out.'); }}>
+            Sign out
           </Button>
         </div>
       </aside>
@@ -317,6 +363,8 @@ function AdminDashboardRoute() {
           </div>
         </div>
       </section>
+      </>
+      ) : null}
     </div>
   );
 }
