@@ -86,6 +86,7 @@ useEffect(() => {
         <nav className="hidden md:flex items-center space-x-12 text-xs font-medium tracking-widest uppercase text-brand-charcoal/80">
           <a href="#philosophy" className="hover:text-brand-dark transition-colors">Home</a>
           <Link to="/products" className="hover:text-brand-dark transition-colors">Collection</Link>
+          <Link to="/admin/dashboard" className="hover:text-brand-dark transition-colors">Admin</Link>
         </nav>
         <button 
           onClick={() => setIsCartOpen(true)}
